@@ -44,24 +44,68 @@ static void sampling_thread(void *p1, void *p2, void *p3) {
   (void)adc_sequence_init_dt(adc, &sequence);
 
   int64_t release_ms = k_uptime_get();
+  int64_t prev_period_ms = 0;
+  bool have_prev = false;
+  uint32_t prev_start_cyc = 0, prev_release_cyc = 0;
   while (true) {
     const int64_t period_ms = atomic_get(&SAMPLING_PERIOD_MS);
+    if (period_ms != prev_period_ms) {
+      have_prev = false;
+      prev_period_ms = period_ms;
+    }
     release_ms += period_ms;
-    k_sleep(K_TIMEOUT_ABS_MS(release_ms));
+    // ticks and k_cycle_get_32 are one counter: t_release = wake-up tick
+    int64_t release_ticks = k_ms_to_ticks_ceil64(release_ms);
+    k_sleep(K_TIMEOUT_ABS_TICKS(release_ticks));
 
     const int64_t late_ms = k_uptime_get() - release_ms;
+    uint32_t skipped = 0;
     if (late_ms >= period_ms) {
-      const int64_t skipped = late_ms / period_ms;
-      release_ms += skipped * period_ms;
-      sample.seq += (uint32_t)skipped;
+      skipped = (uint32_t)(late_ms / period_ms);
+      release_ms += (int64_t)skipped * period_ms;
+      sample.seq += skipped;
+      release_ticks = k_ms_to_ticks_ceil64(release_ms);
     }
+    const uint32_t t_release_cyc = k_ticks_to_cyc_floor32(release_ticks);
+    // deadline: the next release
+    const uint32_t t_deadline_cyc =
+        k_ticks_to_cyc_floor32(k_ms_to_ticks_ceil64(release_ms + period_ms));
+
     sample.t_sample_us = (uint32_t)k_ticks_to_us_floor64(k_uptime_ticks());
-    if (adc_read_dt(adc, &sequence) == 0) {
+    sample.t_start_cyc = k_cycle_get_32(); // t_sample_start
+    const bool read_ok = adc_read_dt(adc, &sequence) == 0;
+    uint32_t raw_used = 0;
+    if (read_ok) {
+      sample.t_done_cyc = k_cycle_get_32(); // t_sample_done
       if (k_msgq_put(&raw_q, &sample, K_NO_WAIT) != 0) {
         turn_overflow();
         atomic_inc(&raw_overflows);
+        post_overflow_event(EVT_RAW_OVERFLOW);
       }
+      raw_used = k_msgq_num_used_get(&raw_q);
       atomic_inc(&samples_taken);
+    }
+
+    // stats before t_finish, so C includes them
+    if (skipped > 0) {
+      stat_add_skipped(skipped);
+    }
+    stat_add(STAT_RELEASE, (int32_t)(sample.t_start_cyc - t_release_cyc),
+             false);
+    if (have_prev) {
+      stat_add(STAT_JITTER,
+               (int32_t)(sample.t_start_cyc - prev_start_cyc) -
+                   (int32_t)(t_release_cyc - prev_release_cyc),
+               false);
+    }
+    prev_start_cyc = sample.t_start_cyc;
+    prev_release_cyc = t_release_cyc;
+    have_prev = true;
+    if (read_ok) {
+      stat_raw_queue(raw_used);
+      const uint32_t t_finish_cyc = k_cycle_get_32();
+      stat_add(STAT_SAMPLE, (int32_t)(t_finish_cyc - sample.t_start_cyc),
+               (int32_t)(t_finish_cyc - t_deadline_cyc) > 0);
     }
     sample.seq++;
   }

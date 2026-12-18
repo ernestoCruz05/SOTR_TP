@@ -18,12 +18,20 @@ static void tx_thread(void *p1, void *p2, void *p3) {
     if (atomic_get(&TRANSMISSION_FLAG) == 1) {
       toggle_transmission();
       k_mutex_lock(&comMU, K_FOREVER);
+      const uint32_t t_tx_start = k_cycle_get_32();
       printk("D,%" PRIu32 ",%" PRIu32 ",%d,%d,%" PRIu32 ",%" PRIu32 "\n",
              filtered_sample.seq, filtered_sample.t_sample_us,
              filtered_sample.adc_raw, filtered_sample.filtered,
              filtered_sample.raw_q_used, filt_q_used);
+      const uint32_t t_tx_done = k_cycle_get_32();
       k_mutex_unlock(&comMU);
       atomic_inc(&samples_sent);
+      // deadline: Ts after the sample was filtered
+      const uint32_t ts_cyc = k_ms_to_cyc_ceil32(read_period_ms());
+      stat_add(STAT_TX, (int32_t)(t_tx_done - t_tx_start),
+               t_tx_done - filtered_sample.t_filter_done_cyc > ts_cyc);
+      stat_add(STAT_LATENCY, (int32_t)(t_tx_done - filtered_sample.t_start_cyc),
+               false);
     }
   }
 }

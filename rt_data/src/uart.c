@@ -8,13 +8,18 @@
 #define COMMAND_STACK_SIZE 1024
 #define N 32
 
-K_MSGQ_DEFINE(com_q, sizeof(char) * N, COMMAND_QUEUE_SIZE, 4);
+struct command {
+  char line[N];
+  uint32_t t_rx_cyc;
+};
+
+K_MSGQ_DEFINE(com_q, sizeof(struct command), COMMAND_QUEUE_SIZE, 4);
 K_MUTEX_DEFINE(comMU);
 
 static const struct device *const uart =
     DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
 
-static char line[N];
+static struct command rx;
 static unsigned idx = 0;
 
 static void on_uart(const struct device *dev, void *user_data) {
@@ -24,8 +29,9 @@ static void on_uart(const struct device *dev, void *user_data) {
   }
   while (uart_fifo_read(dev, &c, 1) == 1) {
     if (c == '\n') {
-      line[idx] = '\0';
-      if (k_msgq_put(&com_q, &line, K_NO_WAIT) != 0) {
+      rx.line[idx] = '\0';
+      rx.t_rx_cyc = k_cycle_get_32();
+      if (k_msgq_put(&com_q, &rx, K_NO_WAIT) != 0) {
         // some error ig?
       }
       idx = 0;
@@ -33,7 +39,7 @@ static void on_uart(const struct device *dev, void *user_data) {
       // just skip ig?
     } else {
       if (idx < N - 1) {
-        line[idx] = c;
+        rx.line[idx] = c;
         idx++;
       } else {
         // panic
@@ -54,90 +60,129 @@ static bool parse_arg(const char *s, long min, long max, long *out) {
   return true;
 }
 
+static bool takes_no_arg(const char *cmd) {
+  static const char *const names[] = {"START", "STOP",        "STATUS",
+                                      "HELP",  "RESET_STATS", "TIMING"};
+  for (size_t i = 0; i < ARRAY_SIZE(names); i++) {
+    if (strcmp(cmd, names[i]) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// command response time: line received -> reply starts. The stat is added
+// after comMU is released, so the two mutexes never nest.
+static uint32_t t_rx_cyc, t_reply_cyc;
+
+static void reply_lock(void) {
+  k_mutex_lock(&comMU, K_FOREVER);
+  t_reply_cyc = k_cycle_get_32();
+}
+
+static void reply_unlock(void) {
+  k_mutex_unlock(&comMU);
+  stat_add(STAT_CMD, (int32_t)(t_reply_cyc - t_rx_cyc), false);
+}
+
 static void command_thread(void *p1, void *p2, void *p3) {
-  static char lline[N];
+  static struct command cmd;
+  char *const lline = cmd.line;
   k_mutex_lock(&comMU, K_FOREVER);
   printk("\nREADY,RT-DATALOGGER,V1\n");
   k_mutex_unlock(&comMU);
   while (true) {
-    k_msgq_get(&com_q, &lline, K_FOREVER);
+    k_msgq_get(&com_q, &cmd, K_FOREVER);
+    t_rx_cyc = cmd.t_rx_cyc;
     char *val = strchr(lline, ',');
     if (val != NULL) {
       *val = '\0';
       val++;
     }
-    if (strcmp(lline, "START") == 0) {
-      k_mutex_lock(&comMU, K_FOREVER);
+    if (val != NULL && takes_no_arg(lline)) {
+      reply_lock();
+      printk("ERR,BAD_ARGUMENT\n");
+      reply_unlock();
+    } else if (strcmp(lline, "START") == 0) {
+      reply_lock();
       printk("ACK,START\n");
-      k_mutex_unlock(&comMU);
+      reply_unlock();
       turn_transmission_on();
     } else if (strcmp(lline, "STOP") == 0) {
-      k_mutex_lock(&comMU, K_FOREVER);
+      reply_lock();
       printk("ACK,STOP\n");
-      k_mutex_unlock(&comMU);
+      reply_unlock();
       turn_transmission_off();
     } else if (strcmp(lline, "STATUS") == 0) {
-      k_mutex_lock(&comMU, K_FOREVER);
+      reply_lock();
       printk("STATUS,%d,%d,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32
              ",%d\n",
              read_period_ms(), (int)atomic_get(&TRANSMISSION_FLAG),
              read_overflow_raw(), read_overflow_filtered(),
              read_samples_taken(), read_samples_sent(), read_load_level());
-      k_mutex_unlock(&comMU);
+      reply_unlock();
     } else if (strcmp(lline, "HELP") == 0) {
-      k_mutex_lock(&comMU, K_FOREVER);
+      reply_lock();
       printk("HELP,AVAILABLE "
              "COMMANDS:\nSTART,STOP,STATUS,HELP\nRATE,<ms>\nLOAD,<level>"
-             "\nRESET_STATS\nFILTER,<n>\n");
-      k_mutex_unlock(&comMU);
+             "\nRESET_STATS\nFILTER,<n>\nTIMING\n");
+      reply_unlock();
     } else if (strcmp(lline, "RATE") == 0) {
       long ms;
       if (!parse_arg(val, 1, 5000, &ms)) {
-        k_mutex_lock(&comMU, K_FOREVER);
+        reply_lock();
         printk("ERR,BAD_ARGUMENT\n");
-        k_mutex_unlock(&comMU);
+        reply_unlock();
       } else {
         set_period_ms(ms);
-        k_mutex_lock(&comMU, K_FOREVER);
+        reply_lock();
         printk("ACK,RATE,%ld\n", ms);
-        k_mutex_unlock(&comMU);
+        reply_unlock();
       }
     } else if (strcmp(lline, "LOAD") == 0) {
       long load;
       if (!parse_arg(val, 0, 4, &load)) {
-        k_mutex_lock(&comMU, K_FOREVER);
+        reply_lock();
         printk("ERR,BAD_ARGUMENT\n");
-        k_mutex_unlock(&comMU);
+        reply_unlock();
       } else {
         set_load_level(load);
-        k_mutex_lock(&comMU, K_FOREVER);
+        reply_lock();
         printk("ACK,LOAD,%ld\n", load);
-        k_mutex_unlock(&comMU);
+        reply_unlock();
       }
     } else if (strcmp(lline, "RESET_STATS") == 0) {
       // blah blah
       reset_sampling_stats();
       reset_filter_stats();
       reset_tx_stats();
-      k_mutex_lock(&comMU, K_FOREVER);
+      stats_reset();
+      reply_lock();
       printk("ACK,RESET_STATS\n");
-      k_mutex_unlock(&comMU);
+      reply_unlock();
     } else if (strcmp(lline, "FILTER") == 0) {
       long window;
       if (!parse_arg(val, 1, FILTER_WINDOW_MAX, &window)) {
-        k_mutex_lock(&comMU, K_FOREVER);
+        reply_lock();
         printk("ERR,BAD_ARGUMENT\n");
-        k_mutex_unlock(&comMU);
+        reply_unlock();
       } else {
         set_filter_window(window);
-        k_mutex_lock(&comMU, K_FOREVER);
+        reply_lock();
         printk("ACK,FILTER,%ld\n", window);
-        k_mutex_unlock(&comMU);
+        reply_unlock();
       }
+    } else if (strcmp(lline, "TIMING") == 0) {
+      // snapshot first: never print while holding the stats lock
+      static struct stats_snapshot snap;
+      stats_get(&snap);
+      reply_lock();
+      stats_print(&snap);
+      reply_unlock();
     } else {
-      k_mutex_lock(&comMU, K_FOREVER);
+      reply_lock();
       printk("ERR,UNKNOWN_COMMAND\n");
-      k_mutex_unlock(&comMU);
+      reply_unlock();
     }
   }
 }

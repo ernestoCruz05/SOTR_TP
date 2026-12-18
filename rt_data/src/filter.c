@@ -20,6 +20,7 @@ static void filtering_thread(void *p1, void *p2, void *p3) {
   while (true) {
     // dont think i should need to peek first right?
     k_msgq_get(&raw_q, &raw, K_FOREVER);
+    const uint32_t t_filter_start = k_cycle_get_32();
     const unsigned new = atomic_get(&filter_window);
     if (new != window) {
       memset(hist, 0, sizeof(hist));
@@ -43,11 +44,23 @@ static void filtering_thread(void *p1, void *p2, void *p3) {
     if (count == window) {
       int16_t avg = sum / (int32_t)window;
       sample.filtered = avg;
+      sample.t_start_cyc = raw.t_start_cyc;
+      sample.t_filter_done_cyc = k_cycle_get_32();
       if (k_msgq_put(&fil_q, &sample, K_NO_WAIT) != 0) {
         turn_overflow();
         atomic_inc(&filtered_overflow_count);
+        post_overflow_event(EVT_FILTERED_OVERFLOW);
       }
+      stat_filt_queue(k_msgq_num_used_get(&fil_q));
+    } else {
+      // window not full yet: no output
+      stat_add_filter_fill();
     }
+    const uint32_t t_filter_done = k_cycle_get_32();
+    // deadline: Ts after the sample was queued
+    const uint32_t ts_cyc = k_ms_to_cyc_ceil32(read_period_ms());
+    stat_add(STAT_FILTER, (int32_t)(t_filter_done - t_filter_start),
+             t_filter_done - raw.t_done_cyc > ts_cyc);
   }
 }
 
