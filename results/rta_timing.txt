@@ -1,0 +1,136 @@
+Assumptions: ISRs ignored; C = LOAD,0 max + 1 tick; command is sporadic, min gap 1000.0 ms, longest reply TIMING (254 chars) + 100.0 us parsing; event thread prints both E lines every 500.0 ms at worst.
+C sample 153 us, filter 61 us, tx 2777 us, command 22149 us, event 4253 us
+
+LOAD,0 RATE,100: U = 0.061
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  sampling      2    0.153    100.00   0.031     0.183   100.00  yes
+  command       3   22.149   1000.00   2.808    29.363        -  -
+  event         3    4.253    500.00   2.808    29.363        -  -
+  filter        5    0.061    100.00   2.808    29.423   100.00  yes
+  tx            6    2.777    100.00   0.000    29.392   100.00  yes
+
+LOAD,0 RATE,20: U = 0.180
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  sampling      2    0.153     20.00   0.031     0.183    20.00  yes
+  command       3   22.149   1000.00   2.808    29.515        -  -
+  event         3    4.253    500.00   2.808    29.515        -  -
+  filter        5    0.061     20.00   2.808    29.576    20.00  NO
+  tx            6    2.777     20.00   0.000    29.605    20.00  NO
+
+LOAD,0 RATE,10: U = 0.330
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  sampling      2    0.153     10.00   0.031     0.183    10.00  yes
+  command       3   22.149   1000.00   2.808    29.668        -  -
+  event         3    4.253    500.00   2.808    29.668        -  -
+  filter        5    0.061     10.00   2.808    29.728    10.00  NO
+  tx            6    2.777     10.00   0.000    29.818    10.00  NO
+
+LOAD,1 RATE,100: U = 0.081
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  sampling      2    0.153    100.00   0.031     0.183   100.00  yes
+  command       3   22.149   1000.00   2.808    29.363        -  -
+  event         3    4.253    500.00   2.808    29.363        -  -
+  filter        5    0.061    100.00   2.808    29.423   100.00  yes
+  tx            6    2.777    100.00   0.000    29.392   100.00  yes
+  load L1       7    2.000    100.10   0.000    31.392   100.10  yes
+
+LOAD,1 RATE,20: U = 0.200
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  sampling      2    0.153     20.00   0.031     0.183    20.00  yes
+  command       3   22.149   1000.00   2.808    29.515        -  -
+  event         3    4.253    500.00   2.808    29.515        -  -
+  filter        5    0.061     20.00   2.808    29.576    20.00  NO
+  tx            6    2.777     20.00   0.000    29.605    20.00  NO
+  load L1       7    2.000    100.10   0.000    34.381   100.10  yes
+
+LOAD,1 RATE,10: U = 0.350
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  sampling      2    0.153     10.00   0.031     0.183    10.00  yes
+  command       3   22.149   1000.00   2.808    29.668        -  -
+  event         3    4.253    500.00   2.808    29.668        -  -
+  filter        5    0.061     10.00   2.808    29.728    10.00  NO
+  tx            6    2.777     10.00   0.000    29.818    10.00  NO
+  load L1       7    2.000    100.10   0.000    43.350   100.10  yes
+
+LOAD,2 RATE,100: U = 0.100
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  sampling      2    0.153    100.00   0.031     0.183   100.00  yes
+  command       3   22.149   1000.00   2.808    29.363        -  -
+  event         3    4.253    500.00   2.808    29.363        -  -
+  load L2       4    2.000     50.10   2.808    31.363    50.10  yes
+  filter        5    0.061    100.00   2.808    31.423   100.00  yes
+  tx            6    2.777    100.00   0.000    31.392   100.00  yes
+
+LOAD,2 RATE,20: U = 0.220
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  sampling      2    0.153     20.00   0.031     0.183    20.00  yes
+  command       3   22.149   1000.00   2.808    29.515        -  -
+  event         3    4.253    500.00   2.808    29.515        -  -
+  load L2       4    2.000     50.10   2.808    31.515    50.10  yes
+  filter        5    0.061     20.00   2.808    31.576    20.00  NO
+  tx            6    2.777     20.00   0.000    31.605    20.00  NO
+
+LOAD,2 RATE,10: U = 0.370
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  sampling      2    0.153     10.00   0.031     0.183    10.00  yes
+  command       3   22.149   1000.00   2.808    29.668        -  -
+  event         3    4.253    500.00   2.808    29.668        -  -
+  load L2       4    2.000     50.10   2.808    31.820    50.10  yes
+  filter        5    0.061     10.00   2.808    31.881    10.00  NO
+  tx            6    2.777     10.00   0.000    32.031    10.00  NO
+
+LOAD,3 RATE,100: U = 0.859
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  sampling      2    0.153    100.00   0.031     0.183   100.00  yes
+  command       3   22.149   1000.00   2.808    29.363        -  -
+  event         3    4.253    500.00   2.808    29.363        -  -
+  load L3       4   20.000     25.05   2.808    49.363    25.05  NO
+  filter        5    0.061    100.00   2.808   149.576   100.00  NO
+  tx            6    2.777    100.00   0.000   149.605   100.00  NO
+
+LOAD,3 RATE,20: U = 0.979
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  sampling      2    0.153     20.00   0.031     0.183    20.00  yes
+  command       3   22.149   1000.00   2.808    29.515        -  -
+  event         3    4.253    500.00   2.808    29.515        -  -
+  load L3       4   20.000     25.05   2.808    49.668    25.05  NO
+  filter        5    0.061     20.00   2.808   170.644    20.00  NO
+  tx            6    2.777     20.00   0.000   171.096    20.00  NO
+
+LOAD,3 RATE,10: U = 1.128
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  sampling      2    0.153     10.00   0.031     0.183    10.00  yes
+  command       3   22.149   1000.00   2.808    29.668        -  -
+  event         3    4.253    500.00   2.808    29.668        -  -
+  load L3       4   20.000     25.05   2.808    49.973    25.05  NO
+  filter        5    0.061     10.00   2.808   172.016    10.00  NO
+  tx            6    2.777     10.00   0.000   173.013    10.00  NO
+
+LOAD,4 RATE,100: U = 0.859
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  load L4       1   20.000     25.05   0.000    20.000    25.05  yes
+  sampling      2    0.153    100.00   0.031    20.183   100.00  yes
+  command       3   22.149   1000.00   2.808   149.515        -  -
+  event         3    4.253    500.00   2.808   149.515        -  -
+  filter        5    0.061    100.00   2.808   149.576   100.00  NO
+  tx            6    2.777    100.00   0.000   149.605   100.00  NO
+
+LOAD,4 RATE,20: U = 0.979
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  load L4       1   20.000     25.05   0.000    20.000    25.05  yes
+  sampling      2    0.153     20.00   0.031    20.183    20.00  NO
+  command       3   22.149   1000.00   2.808   170.583        -  -
+  event         3    4.253    500.00   2.808   170.583        -  -
+  filter        5    0.061     20.00   2.808   170.644    20.00  NO
+  tx            6    2.777     20.00   0.000   171.096    20.00  NO
+
+LOAD,4 RATE,10: U = 1.128
+  task       prio     C ms      T ms    B ms      R ms     D ms  ok
+  load L4       1   20.000     25.05   0.000    20.000    25.05  yes
+  sampling      2    0.153     10.00   0.031    20.183    10.00  NO
+  command       3   22.149   1000.00   2.808   171.956        -  -
+  event         3    4.253    500.00   2.808   171.956        -  -
+  filter        5    0.061     10.00   2.808   172.016    10.00  NO
+  tx            6    2.777     10.00   0.000   173.013    10.00  NO
+
+87 rows -> board_out/report/rta_timing.csv
