@@ -6,7 +6,6 @@
 
 #include "app.h"
 
-// shared by the sampling, filter, tx and command threads
 K_MUTEX_DEFINE(stats_mu);
 
 static struct stats_snapshot cur;
@@ -28,7 +27,6 @@ void stat_add(enum stat_id id, int32_t cyc, bool missed) {
   k_mutex_unlock(&stats_mu);
 }
 
-// a skipped release is a missed sampling deadline and a lost sample
 void stat_add_skipped(uint32_t n) {
   k_mutex_lock(&stats_mu, K_FOREVER);
   cur.skipped += n;
@@ -72,7 +70,6 @@ void stats_get(struct stats_snapshot *out) {
   out->filtered_overflows = read_overflow_filtered();
 }
 
-// signed cycles -> signed us
 static int64_t cyc_to_us(int64_t cyc) {
   const uint64_t us = k_cyc_to_us_floor64((uint64_t)(cyc < 0 ? -cyc : cyc));
   return cyc < 0 ? -(int64_t)us : (int64_t)us;
@@ -93,7 +90,6 @@ static void print_stat(const char *name, const struct stat *s,
   printk("\n");
 }
 
-// caller holds comMU
 void stats_print(const struct stats_snapshot *s) {
   print_stat("SAMPLE", &s->stat[STAT_SAMPLE], true);
   print_stat("FILTER", &s->stat[STAT_FILTER], true);

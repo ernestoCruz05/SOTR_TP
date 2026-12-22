@@ -54,7 +54,6 @@ static void sampling_thread(void *p1, void *p2, void *p3) {
       prev_period_ms = period_ms;
     }
     release_ms += period_ms;
-    // ticks and k_cycle_get_32 are one counter: t_release = wake-up tick
     int64_t release_ticks = k_ms_to_ticks_ceil64(release_ms);
     k_sleep(K_TIMEOUT_ABS_TICKS(release_ticks));
 
@@ -67,16 +66,15 @@ static void sampling_thread(void *p1, void *p2, void *p3) {
       release_ticks = k_ms_to_ticks_ceil64(release_ms);
     }
     const uint32_t t_release_cyc = k_ticks_to_cyc_floor32(release_ticks);
-    // deadline: the next release
     const uint32_t t_deadline_cyc =
         k_ticks_to_cyc_floor32(k_ms_to_ticks_ceil64(release_ms + period_ms));
 
     sample.t_sample_us = (uint32_t)k_ticks_to_us_floor64(k_uptime_ticks());
-    sample.t_start_cyc = k_cycle_get_32(); // t_sample_start
+    sample.t_start_cyc = k_cycle_get_32();
     const bool read_ok = adc_read_dt(adc, &sequence) == 0;
     uint32_t raw_used = 0;
     if (read_ok) {
-      sample.t_done_cyc = k_cycle_get_32(); // t_sample_done
+      sample.t_done_cyc = k_cycle_get_32();
       if (k_msgq_put(&raw_q, &sample, K_NO_WAIT) != 0) {
         turn_overflow();
         atomic_inc(&raw_overflows);
@@ -86,7 +84,6 @@ static void sampling_thread(void *p1, void *p2, void *p3) {
       atomic_inc(&samples_taken);
     }
 
-    // stats before t_finish, so C includes them
     if (skipped > 0) {
       stat_add_skipped(skipped);
     }

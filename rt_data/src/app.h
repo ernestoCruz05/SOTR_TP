@@ -40,15 +40,14 @@ typedef struct {
   uint32_t t_filter_done_cyc;
 } filtered_sample;
 
-// timing statistics, in k_cycle_get_32 cycles
 enum stat_id {
-  STAT_SAMPLE,  // t_finish - t_sample_start (whole sampling job)
-  STAT_FILTER,  // t_filter_done - t_filter_start
-  STAT_TX,      // t_tx_done - t_tx_start
-  STAT_JITTER,  // (t_start,k - t_start,k-1) - (t_release,k - t_release,k-1)
-  STAT_RELEASE, // t_sample_start - t_release
-  STAT_LATENCY, // t_tx_done - t_sample_start
-  STAT_CMD,     // reply start - command line received
+  STAT_SAMPLE,
+  STAT_FILTER,
+  STAT_TX,
+  STAT_JITTER,
+  STAT_RELEASE,
+  STAT_LATENCY,
+  STAT_CMD,
   STAT_COUNT
 };
 

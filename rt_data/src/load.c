@@ -15,8 +15,6 @@ static void load_thread(void *p1, void *p2, void *p3);
 K_THREAD_DEFINE(load_tid, LOAD_STACK_SIZE, load_thread, NULL, NULL, NULL, 14, 0,
                 SYS_FOREVER_MS);
 
-// busy for c_us every t_us at prio. T is slightly off 100/50/25 ms so the
-// load does not always hit samples at the same point
 static const struct {
   int prio;
   uint32_t c_us;
@@ -40,7 +38,6 @@ static void load_thread(void *p1, void *p2, void *p3) {
     }
     const uint64_t now_us = k_ticks_to_us_floor64(k_uptime_ticks());
     if (new_level != level || now_us >= release_us + levels[new_level].t_us) {
-      // new level or a whole period late: restart releases from now
       level = new_level;
       release_us = now_us;
       k_thread_priority_set(load_tid, levels[level].prio);

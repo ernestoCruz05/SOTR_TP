@@ -8,7 +8,6 @@
 #define EVENT_STACK_SIZE 1024
 #define EVENT_MIN_GAP_MS 500
 
-// binary: repeated gives merge
 K_SEM_DEFINE(evt_sem, 0, 1);
 
 static atomic_t pending = ATOMIC_INIT(0);
@@ -19,7 +18,6 @@ void post_overflow_event(atomic_val_t evt) {
 }
 
 static void print_event(const char *name, uint32_t total) {
-  // 0: RESET_STATS cleared the counter after the overflow was posted
   if (total == 0) {
     return;
   }
@@ -31,7 +29,6 @@ static void print_event(const char *name, uint32_t total) {
 static void event_thread(void *p1, void *p2, void *p3) {
   while (true) {
     k_sem_take(&evt_sem, K_FOREVER);
-    // clear first: an overflow in between is printed twice, never lost
     const atomic_val_t evt = atomic_clear(&pending);
     if (evt & EVT_RAW_OVERFLOW) {
       print_event("RAW_OVERFLOW", read_overflow_raw());

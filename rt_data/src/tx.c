@@ -26,7 +26,6 @@ static void tx_thread(void *p1, void *p2, void *p3) {
       const uint32_t t_tx_done = k_cycle_get_32();
       k_mutex_unlock(&comMU);
       atomic_inc(&samples_sent);
-      // deadline: Ts after the sample was filtered
       const uint32_t ts_cyc = k_ms_to_cyc_ceil32(read_period_ms());
       stat_add(STAT_TX, (int32_t)(t_tx_done - t_tx_start),
                t_tx_done - filtered_sample.t_filter_done_cyc > ts_cyc);
