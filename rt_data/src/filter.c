@@ -53,11 +53,9 @@ static void filtering_thread(void *p1, void *p2, void *p3) {
       }
       stat_filt_queue(k_msgq_num_used_get(&fil_q));
     } else {
-      // window not full yet: no output
       stat_add_filter_fill();
     }
     const uint32_t t_filter_done = k_cycle_get_32();
-    // deadline: Ts after the sample was queued
     const uint32_t ts_cyc = k_ms_to_cyc_ceil32(read_period_ms());
     stat_add(STAT_FILTER, (int32_t)(t_filter_done - t_filter_start),
              t_filter_done - raw.t_done_cyc > ts_cyc);

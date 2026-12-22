@@ -71,8 +71,6 @@ static bool takes_no_arg(const char *cmd) {
   return false;
 }
 
-// command response time: line received -> reply starts. The stat is added
-// after comMU is released, so the two mutexes never nest.
 static uint32_t t_rx_cyc, t_reply_cyc;
 
 static void reply_lock(void) {
@@ -173,7 +171,6 @@ static void command_thread(void *p1, void *p2, void *p3) {
         reply_unlock();
       }
     } else if (strcmp(lline, "TIMING") == 0) {
-      // snapshot first: never print while holding the stats lock
       static struct stats_snapshot snap;
       stats_get(&snap);
       reply_lock();
